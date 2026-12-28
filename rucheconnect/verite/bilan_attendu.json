@@ -1,0 +1,27 @@
+{
+  "historique": {
+    "lignes_bronze": 983116,
+    "doublons": 9676,
+    "rejets": {
+      "poids_invalide": 2983,
+      "ruche_manquante": 4875,
+      "temperature_invalide": 1961
+    },
+    "lignes_silver": 963621,
+    "dont_maintenance_dans_silver": 29200
+  },
+  "flux": {
+    "lignes_bronze": 81464,
+    "doublons": 824,
+    "rejets": {
+      "poids_invalide": 259,
+      "ruche_manquante": 387,
+      "temperature_invalide": 166
+    },
+    "lignes_silver": 79828,
+    "dont_maintenance_dans_silver": 2437
+  },
+  "lignes_date_jj_mm_aaaa": 17447,
+  "lignes_gold_historique": 97344,
+  "lignes_meteo": 105408
+}

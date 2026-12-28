@@ -1,0 +1,6 @@
+# Les donnees ne doivent jamais etre modifiees par Git (fins de ligne)
+*.csv -text
+*.jsonl -text
+*.json -text
+*.ipynb text eol=lf
+*.md text eol=lf
