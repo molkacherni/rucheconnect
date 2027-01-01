@@ -15,7 +15,7 @@ CSV et Kafka → Spark → Bronze → Silver → Gold → Databricks (prévision
 
 | Phase | Contenu | État |
 |---|---|---|
-| 1 | Lakehouse bronze, silver, gold | ✅ Exécutée, contrôles OK, captures Trino et MinIO faites. Reste la capture `status` en mode `batch` |
+| 1 | Lakehouse bronze, silver, gold | ✅ Exécutée, contrôles OK, captures faites |
 | 2 | Flux Kafka, reprise, rejeu, alertes | ✅ Exécutée, contrôles OK |
 | 3 | Prévision avec MLlib | ✅ Exécutée sur Databricks, contrôles OK, erreur moyenne 5,35 g (−36 %) |
 | 4 | Publication et tableau de bord Power BI | ✅ Notebook exécuté, tableau de bord de trois pages, captures faites |
