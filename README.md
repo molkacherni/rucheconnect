@@ -15,7 +15,7 @@ CSV et Kafka → Spark → Bronze → Silver → Gold → Databricks (prévision
 
 | Phase | Contenu | État |
 |---|---|---|
-| 1 | Lakehouse bronze, silver, gold | ✅ Exécutée, contrôles OK. Captures Trino et MinIO à faire |
+| 1 | Lakehouse bronze, silver, gold | ✅ Exécutée, contrôles OK, captures Trino et MinIO faites. Reste la capture `status` en mode `batch` |
 | 2 | Flux Kafka, reprise, rejeu, alertes | ✅ Exécutée, contrôles OK |
 | 3 | Prévision avec MLlib | 🟡 Notebook testé en local, à exécuter sur Databricks |
 | 4 | Tableau de bord Power BI | ⬜ À faire |
@@ -33,6 +33,7 @@ CSV et Kafka → Spark → Bronze → Silver → Gold → Databricks (prévision
 | `rucheconnect/flux/` | 81 464 messages JSON (19 avril au 2 mai 2026) |
 | `rucheconnect/export/` | `gold_rucher_heure.csv`, l'entrée de la phase 3 |
 | `rucheconnect/verite/` | Corrigé, **pour vérifier seulement** : aucune règle ne doit l'utiliser |
+| `captures/` | Preuves : mémoire de la VM (N1), tables dans Polaris (N3), comptages Trino, fichiers Iceberg dans MinIO |
 
 ## Installation
 
