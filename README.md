@@ -18,8 +18,8 @@ CSV et Kafka → Spark → Bronze → Silver → Gold → Databricks (prévision
 | 1 | Lakehouse bronze, silver, gold | ✅ Exécutée, contrôles OK, captures Trino et MinIO faites. Reste la capture `status` en mode `batch` |
 | 2 | Flux Kafka, reprise, rejeu, alertes | ✅ Exécutée, contrôles OK |
 | 3 | Prévision avec MLlib | ✅ Exécutée sur Databricks, contrôles OK, erreur moyenne 5,35 g (−36 %) |
-| 4 | Publication et tableau de bord Power BI | 🟡 Notebook exécuté, contrôles OK. Reste le tableau de bord et les captures |
-| – | Note de 2 pages et démonstration | ⬜ À faire |
+| 4 | Publication et tableau de bord Power BI | ✅ Notebook exécuté, tableau de bord de trois pages, captures faites |
+| – | Note de 2 pages et démonstration | 🟡 Note et déroulé écrits. Restent la relecture à trois et la répétition |
 
 ## Contenu du dépôt
 
@@ -29,13 +29,16 @@ CSV et Kafka → Spark → Bronze → Silver → Gold → Databricks (prévision
 | `rucheconnect/phase2_rucheconnect.ipynb` | Phase 2, à exécuter |
 | `rucheconnect/phase3_rucheconnect.ipynb` | Phase 3, à importer dans Databricks |
 | `rucheconnect/phase4_rucheconnect.ipynb` | Phase 4, à exécuter |
+| `rucheconnect/tableau_de_bord_final.pbix` | Tableau de bord Power BI, trois pages |
 | `rucheconnect/guide_powerbi.md` | Construction du tableau de bord, étape par étape |
 | `rucheconnect/*_execute.ipynb` | Mêmes notebooks **avec leurs résultats** |
 | `rucheconnect/depot/` | Historique : 169 CSV de mesures (1er nov. 2025 au 18 avril 2026), ruchers, ruches, météo |
 | `rucheconnect/flux/` | 81 464 messages JSON (19 avril au 2 mai 2026) |
 | `rucheconnect/export/` | `gold_rucher_heure.csv`, l'entrée de la phase 3, et `previsions.csv`, sa sortie (8 064 lignes) |
 | `rucheconnect/verite/` | Corrigé, **pour vérifier seulement** : aucune règle ne doit l'utiliser |
-| `captures/` | Preuves : mémoire de la VM (N1), tables dans Polaris (N3), comptages Trino, fichiers Iceberg dans MinIO |
+| `captures/` | Preuves : mémoire de la VM (N1), tables dans Polaris (N3), lecture seule (N4), comptages Trino, fichiers Iceberg dans MinIO, pages du tableau de bord |
+| `note_rucheconnect.docx` et `.pdf` | Note de deux pages : choix, limites, améliorations |
+| `demonstration.md` | Déroulé de la démonstration et questions probables |
 
 ## Installation
 
@@ -133,7 +136,7 @@ Erreur moyenne du 19 avril au 2 mai, obtenue sur Databricks (voir `phase3_ruchec
 1. Dans la VM : `bash ~/bigdata2-vm/bd2.sh sql`, attendre une minute, puis `bash ~/bigdata2-vm/bd2.sh ready`.
 2. Exécuter `phase4_rucheconnect.ipynb` (environ une minute). Il charge `previsions.csv` dans la table Iceberg `gold_previsions`, puis publie cinq tables dans PostgreSQL avec Trino.
 3. Vérifier que le compte **en lecture seule** ne peut pas créer de table (partie 4 du notebook), et faire la capture.
-4. Construire le tableau de bord avec [le guide Power BI](rucheconnect/guide_powerbi.md).
+4. Ouvrir `tableau_de_bord_final.pbix`, ou reconstruire le tableau de bord avec [le guide Power BI](rucheconnect/guide_powerbi.md).
 
 | Table PostgreSQL | Lignes |
 |---|---|

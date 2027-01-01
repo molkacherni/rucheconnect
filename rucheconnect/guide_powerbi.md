@@ -125,7 +125,7 @@ Les quatre vols ont lieu la nuit, entre 2 h et 4 h : deux à Gafsa, un à Silian
 
 ## 7. Enregistrer et rendre
 
-1. **File > Save as** : `rucheconnect/tableau_de_bord_rucheconnect.pbix`.
+1. **File > Save as** : `rucheconnect/tableau_de_bord_final.pbix`.
 2. Faire une capture de chaque page (`Windows + Maj + S`) dans le dossier `captures` :
    - `phase4_page1_vue_ensemble.png`
    - `phase4_page2_reel_prevu.png`
