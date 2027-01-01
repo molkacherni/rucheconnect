@@ -17,7 +17,7 @@ CSV et Kafka → Spark → Bronze → Silver → Gold → Databricks (prévision
 |---|---|---|
 | 1 | Lakehouse bronze, silver, gold | ✅ Exécutée, contrôles OK, captures Trino et MinIO faites. Reste la capture `status` en mode `batch` |
 | 2 | Flux Kafka, reprise, rejeu, alertes | ✅ Exécutée, contrôles OK |
-| 3 | Prévision avec MLlib | 🟡 Notebook testé en local, à exécuter sur Databricks |
+| 3 | Prévision avec MLlib | ✅ Exécutée sur Databricks, contrôles OK, erreur moyenne 5,35 g (−36 %) |
 | 4 | Tableau de bord Power BI | ⬜ À faire |
 | – | Note de 2 pages et démonstration | ⬜ À faire |
 
@@ -31,7 +31,7 @@ CSV et Kafka → Spark → Bronze → Silver → Gold → Databricks (prévision
 | `rucheconnect/*_execute.ipynb` | Mêmes notebooks **avec leurs résultats** |
 | `rucheconnect/depot/` | Historique : 169 CSV de mesures (1er nov. 2025 au 18 avril 2026), ruchers, ruches, météo |
 | `rucheconnect/flux/` | 81 464 messages JSON (19 avril au 2 mai 2026) |
-| `rucheconnect/export/` | `gold_rucher_heure.csv`, l'entrée de la phase 3 |
+| `rucheconnect/export/` | `gold_rucher_heure.csv`, l'entrée de la phase 3, et `previsions.csv`, sa sortie (8 064 lignes) |
 | `rucheconnect/verite/` | Corrigé, **pour vérifier seulement** : aucune règle ne doit l'utiliser |
 | `captures/` | Preuves : mémoire de la VM (N1), tables dans Polaris (N3), comptages Trino, fichiers Iceberg dans MinIO |
 
@@ -117,14 +117,14 @@ ls ~/bigdata2-vm/checkpoints/rucheconnect/depot/mesures | wc -l
 4. Exécuter les cellules, puis télécharger `previsions.csv` (8 064 lignes) dans `rucheconnect/export/`.
 5. Exporter le notebook avec ses résultats.
 
-Erreur moyenne du 19 avril au 2 mai, obtenue **en local avec Spark 4** (à confirmer sur Databricks) :
+Erreur moyenne du 19 avril au 2 mai, obtenue sur Databricks (voir `phase3_rucheconnect_execute.ipynb`) :
 
 | Méthode | Erreur moyenne |
 |---|---|
 | Règle du cahier (même rucher, heure et jour de semaine) | 30,15 g |
 | La veille, même heure | 10,51 g |
 | 14 derniers jours, même heure | 8,31 g |
-| **Modèle GBT** | **5,39 g** |
+| **Modèle GBT** | **5,35 g** |
 
 ## Phase 4 : Power BI (à faire)
 
