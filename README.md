@@ -18,7 +18,7 @@ CSV et Kafka → Spark → Bronze → Silver → Gold → Databricks (prévision
 | 1 | Lakehouse bronze, silver, gold | ✅ Exécutée, contrôles OK, captures Trino et MinIO faites. Reste la capture `status` en mode `batch` |
 | 2 | Flux Kafka, reprise, rejeu, alertes | ✅ Exécutée, contrôles OK |
 | 3 | Prévision avec MLlib | ✅ Exécutée sur Databricks, contrôles OK, erreur moyenne 5,35 g (−36 %) |
-| 4 | Tableau de bord Power BI | ⬜ À faire |
+| 4 | Publication et tableau de bord Power BI | 🟡 Notebook exécuté, contrôles OK. Reste le tableau de bord et les captures |
 | – | Note de 2 pages et démonstration | ⬜ À faire |
 
 ## Contenu du dépôt
@@ -28,6 +28,8 @@ CSV et Kafka → Spark → Bronze → Silver → Gold → Databricks (prévision
 | `rucheconnect/phase1_rucheconnect.ipynb` | Phase 1, à exécuter |
 | `rucheconnect/phase2_rucheconnect.ipynb` | Phase 2, à exécuter |
 | `rucheconnect/phase3_rucheconnect.ipynb` | Phase 3, à importer dans Databricks |
+| `rucheconnect/phase4_rucheconnect.ipynb` | Phase 4, à exécuter |
+| `rucheconnect/guide_powerbi.md` | Construction du tableau de bord, étape par étape |
 | `rucheconnect/*_execute.ipynb` | Mêmes notebooks **avec leurs résultats** |
 | `rucheconnect/depot/` | Historique : 169 CSV de mesures (1er nov. 2025 au 18 avril 2026), ruchers, ruches, météo |
 | `rucheconnect/flux/` | 81 464 messages JSON (19 avril au 2 mai 2026) |
@@ -126,12 +128,20 @@ Erreur moyenne du 19 avril au 2 mai, obtenue sur Databricks (voir `phase3_ruchec
 | 14 derniers jours, même heure | 8,31 g |
 | **Modèle GBT** | **5,35 g** |
 
-## Phase 4 : Power BI (à faire)
+## Phase 4 : Power BI
 
-1. Mode `sql` : charger `previsions.csv` dans la table `gold_previsions`.
-2. Publier gold, prévisions et alertes dans PostgreSQL avec Trino.
-3. Connecter Power BI avec le compte **en lecture seule** et montrer qu'il ne peut pas créer de table.
-4. Créer le tableau de bord : indicateurs clés, carte thermique rucher × heure, courbe réel, prévu et écart, liste des alertes.
+1. Dans la VM : `bash ~/bigdata2-vm/bd2.sh sql`, attendre une minute, puis `bash ~/bigdata2-vm/bd2.sh ready`.
+2. Exécuter `phase4_rucheconnect.ipynb` (environ une minute). Il charge `previsions.csv` dans la table Iceberg `gold_previsions`, puis publie cinq tables dans PostgreSQL avec Trino.
+3. Vérifier que le compte **en lecture seule** ne peut pas créer de table (partie 4 du notebook), et faire la capture.
+4. Construire le tableau de bord avec [le guide Power BI](rucheconnect/guide_powerbi.md).
+
+| Table PostgreSQL | Lignes |
+|---|---|
+| `ruche_ruchers` | 24 |
+| `ruche_gold_heure` | 105 408 |
+| `ruche_previsions` | 8 064 |
+| `ruche_reel_prevu` | 8 064, dont 8 sans valeur réelle |
+| `ruche_alertes` | 113, dont 80 récoltes |
 
 ## Limites à citer
 
