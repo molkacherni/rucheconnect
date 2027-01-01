@@ -9,3 +9,5 @@ venv*/
 ~$*
 *.crdownload
 desktop.ini
+# Données recréées par le générateur
+generateur/donnees_generees/

@@ -35,6 +35,7 @@ CSV et Kafka → Spark → Bronze → Silver → Gold → Databricks (prévision
 | `rucheconnect/depot/` | Historique : 169 CSV de mesures (1er nov. 2025 au 18 avril 2026), ruchers, ruches, météo |
 | `rucheconnect/flux/` | 81 464 messages JSON (19 avril au 2 mai 2026) |
 | `rucheconnect/export/` | `gold_rucher_heure.csv`, l'entrée de la phase 3, et `previsions.csv`, sa sortie (8 064 lignes) |
+| `generateur/generateur_rucheconnect.py` | Générateur des données fictives, avec une graine fixe |
 | `rucheconnect/verite/` | Corrigé, **pour vérifier seulement** : aucune règle ne doit l'utiliser |
 | `captures/` | Preuves : mémoire de la VM (N1), tables dans Polaris (N3), lecture seule (N4), comptages Trino, fichiers Iceberg dans MinIO, pages du tableau de bord |
 | `note_rucheconnect.docx` et `.pdf` | Note de deux pages : choix, limites, améliorations |
@@ -66,6 +67,17 @@ Vérifier ensuite **dans la VM** (résultat attendu : `169`) :
 ```bash
 ls ~/bigdata2-vm/checkpoints/rucheconnect/depot/mesures | wc -l
 ```
+
+## Recréer les données (facultatif, exigence N2)
+
+Les données sont déjà dans le dépôt. Pour prouver qu'elles sont reproductibles, les recréer puis les comparer (moins d'une minute, sans la VM) :
+```powershell
+& $HOME\venv-ruche\Scripts\python generateur\generateur_rucheconnect.py
+git diff --no-index --stat --ignore-cr-at-eol rucheconnect/depot generateur/donnees_generees/depot
+git diff --no-index --stat --ignore-cr-at-eol rucheconnect/flux generateur/donnees_generees/flux
+git diff --no-index --stat --ignore-cr-at-eol rucheconnect/verite generateur/donnees_generees/verite
+```
+Résultat attendu : les trois comparaisons n'affichent **aucune différence**. La graine est `42`. Le dossier `generateur/donnees_generees/` est effacé à chaque lancement et n'est pas envoyé sur GitHub.
 
 ## Ordre des étapes
 
