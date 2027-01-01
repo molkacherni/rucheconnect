@@ -67,11 +67,55 @@ Vérifier ensuite **dans la VM** (résultat attendu : `169`) :
 ls ~/bigdata2-vm/checkpoints/rucheconnect/depot/mesures | wc -l
 ```
 
+## Ordre des étapes
+
+| Étape | Où | Mode de la VM | Entrée | Sortie |
+|---|---|---|---|---|
+| 0. Installation | Windows | – | ce dépôt | données copiées sur la VM |
+| 1. Lakehouse | VS Code | `batch`, puis `sql` | `depot/` | tables bronze, silver et gold |
+| 2. Flux Kafka | VS Code | `streaming` | `flux/` | tables à jour, `gold_alertes` |
+| 2 bis. Export | VS Code | `streaming` ou `batch` | `gold_rucher_heure` | `gold_rucher_heure.csv` |
+| 3. Prévision | Databricks | VM inutile | `gold_rucher_heure.csv` | `previsions.csv` |
+| 4. Publication | VS Code | `sql` | `previsions.csv` | tables PostgreSQL |
+| 5. Tableau de bord | Power BI | `sql` pour charger | tables PostgreSQL | `tableau_de_bord_final.pbix` |
+
+**Changer de mode** se fait toujours de la même façon, dans le terminal de la VM :
+```bash
+ssh bigdata@192.168.56.10               # depuis Windows, pour ouvrir le terminal de la VM
+bash ~/bigdata2-vm/bd2.sh <mode>        # batch, streaming ou sql
+# attendre environ une minute
+bash ~/bigdata2-vm/bd2.sh ready         # tout doit être [OK]
+```
+Les tables sont conservées : seuls les services actifs changent. Les mots de passe sont dans le tableau d'accès du TP1, jamais dans ce dépôt.
+
 ## Phase 1 : lakehouse
 
-1. Dans la VM : `bash ~/bigdata2-vm/bd2.sh batch`, attendre une minute, puis `bash ~/bigdata2-vm/bd2.sh ready`.
-2. Exécuter `phase1_rucheconnect.ipynb`, cellule par cellule. Chaque contrôle doit afficher `OK`.
-3. Passer en mode `sql`, vérifier avec Trino (partie 5 du notebook), puis faire les captures de Trino et de MinIO.
+**But :** transformer les fichiers CSV en tables fiables.
+
+1. Passer la VM en mode `batch`.
+2. Ouvrir `phase1_rucheconnect.ipynb` dans VS Code et choisir le kernel `venv-ruche`.
+3. Exécuter les cellules **une par une**. Chaque contrôle doit afficher `OK`.
+
+   | Partie | Ce qu'elle fait |
+   |---|---|
+   | 0 | connexion à Spark et création du namespace `polaris.ruche` |
+   | 1 | bronze : copie des fichiers, tout en texte, avec le fichier d'origine et la date d'ingestion |
+   | 2 | silver : typage, suppression des doublons, rejets avec motif |
+   | 3 | gold : variation de poids moyenne par rucher et par heure, avec la météo |
+   | 4 | bilan, puis erreur simulée et retour en arrière avec Iceberg |
+   | 5 | contrôle avec Trino et MinIO (étapes suivantes) |
+
+4. Mémoire : lancer `bash ~/bigdata2-vm/bd2.sh status` et faire la capture (`N1_batch.png`).
+5. Passer en mode `sql` et ouvrir Trino :
+   ```bash
+   docker exec -it bd2-trino trino
+   ```
+   ```sql
+   SHOW TABLES FROM polaris.ruche;
+   SELECT count(*) FROM polaris.ruche.bronze_mesures;
+   ```
+   Taper `quit` pour sortir. Captures : `N3_trino_tables.png` et `phase1_trino_comptages.png`.
+6. Ouvrir MinIO (`http://192.168.56.10:9001`), aller dans le dossier de `silver_mesures` et faire la capture (`phase1_minio_silver.png`).
 
 | Poste | Lignes |
 |---|---|
@@ -83,6 +127,8 @@ ls ~/bigdata2-vm/checkpoints/rucheconnect/depot/mesures | wc -l
 | **Silver** | **963 621** |
 | Gold (24 ruchers × 4 056 heures) | 97 344 |
 
+Ces nombres sont ceux de la fin de la phase 1. La phase 2 ajoute ensuite des lignes à silver et à gold.
+
 **Pièges :**
 - 17 447 dates sont au format `JJ/MM/AAAA` ;
 - le statut `maintenance` reste dans silver, mais il est exclu de gold ;
@@ -91,12 +137,26 @@ ls ~/bigdata2-vm/checkpoints/rucheconnect/depot/mesures | wc -l
 
 ## Phase 2 : flux Kafka
 
-1. Dans la VM : `bash ~/bigdata2-vm/bd2.sh streaming`, attendre une minute, puis `bash ~/bigdata2-vm/bd2.sh ready`.
+**But :** recevoir les mesures en continu, sans perte ni doublon, et créer les alertes.
+
+1. Passer la VM en mode `streaming`.
 2. Créer le topic (une seule fois) :
    ```bash
    docker exec bd2-kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --create --topic ruches.events --partitions 3 --replication-factor 1
    ```
-3. Exécuter `phase2_rucheconnect.ipynb`, cellule par cellule.
+3. Ouvrir `phase2_rucheconnect.ipynb`, kernel `venv-ruche`, et exécuter les cellules **une par une, dans l'ordre**.
+
+   | Partie | Ce qu'elle fait |
+   |---|---|
+   | 1 | producteur : envoie les messages dans Kafka, jour par jour |
+   | 2 | flux vers bronze : le nombre de lignes augmente en direct (F6) |
+   | 3 | deux arrêts et deux reprises : ni perte, ni doublon ajouté (F7) |
+   | 4 | rejeu complet du topic : même contenu (F8) |
+   | 5 | mise à jour de silver avec `MERGE` |
+   | 6 | mise à jour de gold |
+   | 7 | alertes, puis comparaison avec le corrigé |
+
+4. Mémoire : lancer `bash ~/bigdata2-vm/bd2.sh status` et faire la capture (`N1_streaming.png`).
 
 | Contrôle | Résultat |
 |---|---|
@@ -114,15 +174,45 @@ ls ~/bigdata2-vm/checkpoints/rucheconnect/depot/mesures | wc -l
 
 ⚠️ Relancer la phase 1 remet silver et gold à l'historique seul. Il faut ensuite relancer les parties 5 à 7 de la phase 2.
 
+### Exporter gold pour la phase 3
+
+Le fichier est déjà dans `rucheconnect/export/`. Pour le recréer, exécuter ce code dans une nouvelle cellule, à la fin du notebook de la phase 2 :
+```python
+from pyspark.sql import SparkSession, functions as F
+
+spark = SparkSession.builder.remote("sc://192.168.56.10:15002").getOrCreate()
+spark.conf.set("spark.sql.session.timeZone", "UTC")
+
+gold = (spark.table("polaris.ruche.gold_rucher_heure")
+        .withColumn("heure", F.date_format("heure", "yyyy-MM-dd HH:mm:ss"))
+        .orderBy("rucher_id", "heure").toPandas())
+assert len(gold) == 105408
+gold.to_csv("export/gold_rucher_heure.csv", index=False)
+```
+
 ## Phase 3 : prévision (Databricks, sans la VM)
 
-1. Créer un compte **Databricks Free Edition**.
-2. Dans **Catalog → workspace → default**, créer un volume `ruche` et y téléverser `rucheconnect/export/gold_rucher_heure.csv`.
-3. Importer `phase3_rucheconnect.ipynb` et choisir le calcul **Serverless**, environnement **version 4 ou plus**.
-4. Exécuter les cellules, puis télécharger `previsions.csv` (8 064 lignes) dans `rucheconnect/export/`.
-5. Exporter le notebook avec ses résultats.
+**But :** prévoir la variation de poids de chaque rucher, et vérifier que le modèle fait mieux qu'une règle simple.
 
-Erreur moyenne du 19 avril au 2 mai, obtenue sur Databricks (voir `phase3_rucheconnect_execute.ipynb`) :
+1. Créer un compte **Databricks Free Edition** et se connecter.
+2. Créer le volume : **Catalog → workspace → default → Create → Volume**, nom `ruche`.
+3. Ouvrir ce volume et y téléverser `rucheconnect/export/gold_rucher_heure.csv`.
+4. Importer le notebook : **Workspace → Import**, puis choisir `phase3_rucheconnect.ipynb`.
+5. Ouvrir le notebook et choisir le calcul **Serverless**. Dans le panneau **Environment**, à droite, choisir la **version 4 ou plus** et l'appliquer.
+6. Exécuter toutes les cellules, dans l'ordre. Chaque contrôle doit afficher `OK`.
+
+   | Partie | Ce qu'elle fait |
+   |---|---|
+   | 1 et 2 | charge les données et crée les variables (heure, météo, heure précédente, veille) |
+   | 3 | sépare les dates : entraînement, validation (5 au 18 avril), test (19 avril au 2 mai) |
+   | 4 | calcule l'erreur des trois règles simples |
+   | 5 et 6 | choisit le réglage du modèle, puis mesure l'erreur finale |
+   | 7 | écrit `previsions.csv` |
+
+7. Dans le volume `ruche`, télécharger `previsions.csv` et le placer dans `rucheconnect/export/`.
+8. Exporter le notebook avec ses résultats (**File → Export**) sous le nom `phase3_rucheconnect_execute.ipynb`.
+
+Erreur moyenne du 19 avril au 2 mai :
 
 | Méthode | Erreur moyenne |
 |---|---|
@@ -131,12 +221,21 @@ Erreur moyenne du 19 avril au 2 mai, obtenue sur Databricks (voir `phase3_ruchec
 | 14 derniers jours, même heure | 8,31 g |
 | **Modèle GBT** | **5,35 g** |
 
-## Phase 4 : Power BI
+## Phase 4 : publication et Power BI
 
-1. Dans la VM : `bash ~/bigdata2-vm/bd2.sh sql`, attendre une minute, puis `bash ~/bigdata2-vm/bd2.sh ready`.
-2. Exécuter `phase4_rucheconnect.ipynb` (environ une minute). Il charge `previsions.csv` dans la table Iceberg `gold_previsions`, puis publie cinq tables dans PostgreSQL avec Trino.
-3. Vérifier que le compte **en lecture seule** ne peut pas créer de table (partie 4 du notebook), et faire la capture.
-4. Ouvrir `tableau_de_bord_final.pbix`, ou reconstruire le tableau de bord avec [le guide Power BI](rucheconnect/guide_powerbi.md).
+**But :** montrer le réel, le prévu et l'écart dans un tableau de bord en lecture seule.
+
+### Publier les données
+1. Fermer les programmes inutiles : Trino se bloque si Windows manque de mémoire.
+2. Passer la VM en mode `sql`.
+3. Ouvrir `phase4_rucheconnect.ipynb` et cliquer sur **Run All** (environ une minute). Tous les contrôles doivent afficher `OK`.
+
+   | Partie | Ce qu'elle fait |
+   |---|---|
+   | 1 | charge `previsions.csv` dans la table Iceberg `gold_previsions` |
+   | 2 | publie cinq tables dans PostgreSQL avec Trino |
+   | 3 | compare PostgreSQL et Iceberg |
+   | 4 | explique le test du compte en lecture seule |
 
 | Table PostgreSQL | Lignes |
 |---|---|
@@ -145,6 +244,41 @@ Erreur moyenne du 19 avril au 2 mai, obtenue sur Databricks (voir `phase3_ruchec
 | `ruche_previsions` | 8 064 |
 | `ruche_reel_prevu` | 8 064, dont 8 sans valeur réelle |
 | `ruche_alertes` | 113, dont 80 récoltes |
+
+### Prouver la lecture seule (N4)
+4. Dans la VM, se connecter avec le compte lecteur :
+   ```bash
+   docker exec -it bd2-postgres psql -h 127.0.0.1 -U bd2_reader -d serving
+   ```
+   ```sql
+   SELECT count(*) FROM ruche_reel_prevu;
+   CREATE TABLE interdit (i int);
+   ```
+   Résultat attendu : `8064`, puis `permission denied for schema public`. Capture : `N4_lecture_seule.png`. Taper `\q` pour sortir.
+
+### Ouvrir ou refaire le tableau de bord
+5. Ouvrir `rucheconnect/tableau_de_bord_final.pbix` avec Power BI Desktop. Il contient déjà les données : la VM n'est utile que pour **Refresh**.
+6. Pour le refaire depuis le début, suivre [le guide Power BI](rucheconnect/guide_powerbi.md).
+7. Faire une capture de chaque page dans `captures/`.
+
+| Page | Contenu | Valeurs attendues |
+|---|---|---|
+| Vue d'ensemble | indicateurs et carte thermique rucher × heure | 24 ruchers, 1 011 812 mesures, 5,35 g, 33 alertes à traiter |
+| Réel et prévu | courbes, écart, filtres par rucher et par dates | 6,28 g pour `11 Siliana` |
+| Alertes | nombre par type et liste | 80 récoltes, 20 essaimages, 9 colonies faibles, 4 vols |
+
+## Livrables et démonstration
+
+| Livrable demandé | Où le trouver |
+|---|---|
+| Notebooks exécutés des quatre phases | `rucheconnect/phase1…4_rucheconnect_execute.ipynb` |
+| Bilan de qualité (phase 1) | notebook 1, partie 4, et tableau ci-dessus |
+| Bilan du flux (phase 2) | notebook 2, parties 3 et 4, et tableau ci-dessus |
+| Comparatif des erreurs (phase 3) | notebook 3, partie 6, et tableau ci-dessus |
+| Tableau de bord et captures | `rucheconnect/tableau_de_bord_final.pbix` et `captures/` |
+| Note de deux pages | [note_rucheconnect.pdf](note_rucheconnect.pdf) |
+
+Le déroulé, les requêtes et les questions probables sont dans [demonstration.md](demonstration.md).
 
 ## Limites à citer
 
@@ -161,14 +295,17 @@ Erreur moyenne du 19 avril au 2 mai, obtenue sur Databricks (voir `phase3_ruchec
 | `Connection timed out` | Fermer Docker Desktop et les gros programmes, puis vérifier que la VM n'est pas figée |
 | `scp: stat local "rucheconnect"` | La commande a été lancée dans la VM : la lancer depuis Windows |
 | `No module named 'pyspark'` | Choisir le kernel `venv-ruche` |
+| Trino ne répond plus (`timed out`) | Libérer de la mémoire sous Windows, attendre, puis relancer le notebook de la phase 4 : il vide la table avant de la remplir, donc sans doublon |
+| Power BI : **OK** reste gris avec un triangle à côté de **Server** | Retaper l'adresse à la main, sans espace |
+| Databricks : erreur avec MLlib | Vérifier que l'environnement est en version 4 ou plus |
 
 ## Travailler en équipe
 
 ```bash
 git pull                          # avant de commencer
-git checkout -b phase4-powerbi    # une branche par tâche
+git checkout -b ma-modification   # une branche par tâche
 git add <fichiers>
 git commit -m "Description courte"
-git push -u origin phase4-powerbi
+git push -u origin ma-modification
 ```
 Ouvrir ensuite une *pull request* sur GitHub. Ne jamais publier de mot de passe dans le dépôt.
